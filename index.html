@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Coloring">
+<meta name="theme-color" content="#f6f3ee">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Family Coloring — prototype</title>
+<style>
+  :root { --bg:#f6f3ee; --ink:#3a3a44; --soft:#8b8a94; --dev:#b5523b; --line:#c9c6bf; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family: -apple-system, "SF Pro Rounded", "Inter", system-ui, sans-serif; overflow:hidden; overscroll-behavior:none; }
+  button { font-family:inherit; color:var(--ink); }
+  .screen { position:absolute; inset:0; display:flex; flex-direction:column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  body.mom .dev { display:none; }
+  .hidden { display:none !important; }
+
+  /* ---------- picker ---------- */
+  #picker header { padding:28px 28px 8px; }
+  #picker h1 { font-size:32px; margin:0; font-weight:700; }
+  #picker p { margin:6px 0 0; color:var(--soft); font-size:17px; }
+  .grid { flex:1; overflow-y:auto; padding:18px 28px 40px; display:grid; gap:22px;
+    grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); align-content:start; }
+  .card { border:none; background:#fff; border-radius:18px; padding:10px 10px 14px; text-align:left; cursor:pointer;
+    box-shadow:0 2px 14px rgba(0,0,0,.07); display:flex; flex-direction:column; gap:10px; }
+  .card .img { aspect-ratio:1; border-radius:12px; overflow:hidden; background:#fff; display:flex; align-items:center; justify-content:center; position:relative; }
+  .card img { max-width:100%; max-height:100%; display:block; }
+  .card .t { font-size:19px; font-weight:600; padding:0 4px; }
+  .card .bar { height:8px; border-radius:4px; background:#ece9e3; margin:0 4px; overflow:hidden; }
+  .card .bar i { display:block; height:100%; background:var(--ink); border-radius:4px; }
+  .card .meta { font-size:14px; color:var(--soft); padding:0 4px; }
+  .card .done { position:absolute; right:8px; top:8px; background:rgba(255,255,255,.92); border-radius:14px; padding:3px 10px; font-size:14px; font-weight:600; }
+
+  /* ---------- coloring ---------- */
+  #color header { display:flex; align-items:center; gap:14px; padding:12px 20px 6px; }
+  .back { border:1.5px solid var(--line); background:#fff; border-radius:20px; height:40px; padding:0 16px 0 12px; font-size:17px; font-weight:600; display:flex; align-items:center; gap:4px; cursor:pointer; }
+  #color h2 { font-size:20px; font-weight:600; margin:0; }
+  .progress { font-size:15px; color:var(--soft); }
+  .stage { flex:1; position:relative; margin:6px 14px; min-height:0; border-radius:16px; overflow:hidden; background:#e9e6df; }
+  #view { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair; }
+  .zoomhint { position:absolute; right:12px; bottom:12px; font-size:13px; color:var(--soft); background:rgba(255,255,255,.8); padding:4px 10px; border-radius:12px; pointer-events:none; transition:opacity .4s; }
+  .loading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--soft); font-size:17px; }
+  .bottom { display:flex; align-items:center; gap:10px; padding:10px 0 18px 16px; }
+  .find { flex:0 0 auto; width:62px; height:62px; border-radius:50%; border:1.5px solid var(--line); background:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .find svg { width:28px; height:28px; }
+  .palette { flex:1; min-width:0; display:flex; gap:12px; overflow-x:auto; padding:8px 6px; scrollbar-width:none; }
+  .palette::-webkit-scrollbar { display:none; }
+  .sw { flex:0 0 auto; width:62px; height:62px; border-radius:50%; position:relative; border:none; cursor:pointer; font-size:19px; font-weight:600;
+    display:flex; align-items:center; justify-content:center; transition:transform .15s ease; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); }
+  .sw svg { position:absolute; inset:-6px; width:74px; height:74px; transform:rotate(-90deg); pointer-events:none; }
+  .sw.sel { transform:scale(1.12); }
+  .sw.nope { animation:nope .3s; }
+  @keyframes nope { 25%{transform:translateX(-5px) scale(1.12)} 75%{transform:translateX(5px) scale(1.12)} }
+  .level { flex:0 0 auto; display:flex; flex-direction:column; gap:5px; padding-right:16px; }
+  .level button { width:96px; height:32px; border-radius:16px; border:1.5px solid var(--line); background:#fff; font-size:15px; font-weight:600; }
+  .level button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .spacer { width:16px; flex:0 0 auto; }
+  .dev { display:flex; gap:8px; align-items:center; margin-left:auto; }
+  .dev span { font:600 11px system-ui; color:var(--dev); letter-spacing:.08em; }
+  .dev button { font:600 13px system-ui; padding:7px 11px; border-radius:8px; border:1.5px dashed var(--dev); background:#fff; color:var(--dev); }
+</style>
+</head>
+<body>
+<section class="screen" id="picker">
+  <header><h1>Pictures</h1><p>Pick a picture to color</p></header>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section class="screen hidden" id="color">
+  <header>
+    <button class="back" id="back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Pictures</button>
+    <h2 id="title"></h2><div class="progress" id="prog"></div>
+    <div class="dev"><span>DEV</span><button id="almost">1 step before done</button><button id="replay">Replay reveal</button><button id="reset">Reset</button></div>
+  </header>
+  <div class="stage" id="stage">
+    <canvas id="view"></canvas>
+    <div class="zoomhint" id="zoomhint">Pinch to zoom</div>
+    <div class="loading hidden" id="loading">Getting your picture ready…</div>
+  </div>
+  <div class="bottom">
+    <button class="find" id="find" title="Find the next piece"><svg viewBox="0 0 24 24" fill="none" stroke="#3a3a44" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+    <div class="palette" id="pal"></div>
+    <div class="level" id="level"></div>
+    <div class="spacer" id="spacer"></div>
+  </div>
+</section>
+
+<script>
+const MANIFEST = [{"id": "wedding", "title": "Ben & Mom", "levels": {"easy": {"w": 1200, "h": 1800, "regions": 48, "colors": 12}, "medium": {"w": 1200, "h": 1800, "regions": 102, "colors": 14}, "detailed": {"w": 1200, "h": 1800, "regions": 889, "colors": 150}}}, {"id": "parents", "title": "Parents' Visit", "levels": {"detailed": {"w": 1600, "h": 1441, "regions": 1111, "colors": 150}}}, {"id": "garden", "title": "Maui Garden", "levels": {"detailed": {"w": 1600, "h": 1205, "regions": 2176, "colors": 150}}}, {"id": "boat", "title": "Birthday Boat", "levels": {"detailed": {"w": 1600, "h": 933, "regions": 1139, "colors": 150}}}, {"id": "maui", "title": "Kapalua Bay", "levels": {"detailed": {"w": 1600, "h": 1200, "regions": 1317, "colors": 150}}}, {"id": "eggs", "title": "Easter Eggs", "levels": {"detailed": {"w": 1600, "h": 1471, "regions": 867, "colors": 148}}}, {"id": "kapalua", "title": "Kapalua Beach", "levels": {"detailed": {"w": 1200, "h": 1600, "regions": 658, "colors": 148}}}];
+const LV_NAMES = { easy: 'Easy', medium: 'Medium', detailed: 'Detailed' };
+const $ = id => document.getElementById(id);
+const view = $('view'), vctx = view.getContext('2d'), stage = $('stage');
+const fillOff = document.createElement('canvas'), fctx = fillOff.getContext('2d');
+const maskOff = document.createElement('canvas'), mctx = maskOff.getContext('2d');
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const lum = ([r,g,b]) => 0.299*r + 0.587*g + 0.114*b;
+
+// ---------- saved progress (this device only) ----------
+const key = (pid, lv) => `cbn3:${pid}:${lv}`;
+function loadSaved(pid, lv, n) {
+  try { const s = localStorage.getItem(key(pid, lv)); if (!s) return null;
+    const b = atob(s); if (b.length !== n) return null; const a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = b.charCodeAt(i); return a;
+  } catch (e) { return null; }
+}
+function save() {
+  if (!L) return;
+  try { let s = ''; for (const v of L.filled) s += String.fromCharCode(v); localStorage.setItem(key(PAGE.id, LV), btoa(s));
+        localStorage.setItem(`cbn3:${PAGE.id}:lastLevel`, LV); } catch (e) {}
+}
+function savedStats(pid, lv, n) { const a = loadSaved(pid, lv, n); if (!a) return 0; let c = 0; for (const v of a) c += v; return c / n; }
+function lastLevel(p) { try { const l = localStorage.getItem(`cbn3:${p.id}:lastLevel`); if (l && p.levels[l]) return l; } catch (e) {} return p.levels.detailed ? 'detailed' : Object.keys(p.levels)[0]; }
+
+// ---------- picker ----------
+function showPicker() {
+  $('color').classList.add('hidden'); $('picker').classList.remove('hidden');
+  const g = $('grid'); g.innerHTML = '';
+  MANIFEST.forEach(p => {
+    const lv = lastLevel(p), info = p.levels[lv], frac = savedStats(p.id, lv, info.regions), done = frac >= 1;
+    const c = document.createElement('button'); c.className = 'card';
+    c.innerHTML = `<div class="img"><img src="pages/${p.id}/${done ? 'photo_thumb.jpg' : 'thumb.png'}" alt="">${done ? '<span class="done">Finished ✓</span>' : ''}</div>
+      <div class="t">${p.title}</div><div class="bar"><i style="width:${frac > 0 ? Math.max(2, Math.round(frac*100)) : 0}%"></i></div>
+      <div class="meta">${frac > 0 && frac < .01 ? 'Started' : Math.round(frac*100) + '%'} · ${info.colors} colors · ${info.regions.toLocaleString()} pieces</div>`;
+    c.onclick = () => openPage(p, lv);
+    g.appendChild(c);
+  });
+}
+
+// ---------- watercolor fields: edge distance -> pigment pooling, blotchy density, paper grain ----------
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function valueNoise(w, h, cell, seed) {           // smooth noise in [-1,1], sampled by (x,y)
+  const r = rng(seed), gw = Math.ceil(w / cell) + 2, gh = Math.ceil(h / cell) + 2, g = new Float32Array(gw * gh);
+  for (let i = 0; i < g.length; i++) g[i] = (r() + r() + r()) / 1.5 - 1;
+  return (x, y) => { const fx = x / cell, fy = y / cell, x0 = fx | 0, y0 = fy | 0; let tx = fx - x0, ty = fy - y0;
+    tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty); const i = y0 * gw + x0;
+    return (g[i] * (1 - tx) + g[i + 1] * tx) * (1 - ty) + (g[i + gw] * (1 - tx) + g[i + gw + 1] * tx) * ty; };
+}
+function buildWatercolor(reg, w, h, R) {
+  const N = w * h, dist = new Uint16Array(N), INF = 60000;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, r = reg[i];
+    dist[i] = ((x > 0 && reg[i-1] !== r) || (x < w-1 && reg[i+1] !== r) || (y > 0 && reg[i-w] !== r) || (y < h-1 && reg[i+w] !== r)) ? 0 : INF; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let d = dist[i];   // chamfer 3-4, forward
+    if (x > 0) d = Math.min(d, dist[i-1] + 3);
+    if (y > 0) { d = Math.min(d, dist[i-w] + 3); if (x > 0) d = Math.min(d, dist[i-w-1] + 4); if (x < w-1) d = Math.min(d, dist[i-w+1] + 4); }
+    dist[i] = d; }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; let d = dist[i];   // backward
+    if (x < w-1) d = Math.min(d, dist[i+1] + 3);
+    if (y < h-1) { d = Math.min(d, dist[i+w] + 3); if (x < w-1) d = Math.min(d, dist[i+w+1] + 4); if (x > 0) d = Math.min(d, dist[i+w-1] + 4); }
+    dist[i] = d; }
+  const blot = valueNoise(w, h, 40, 7), coarse = valueNoise(w, h, 24, 11), rand = rng(3);
+  const shade = new Uint8Array(N), grain = new Int8Array(N);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x;
+    const a = 0.80 + 0.10 * blot(x, y) + 0.30 * Math.exp(-(dist[i] / 3) / 2.2);
+    shade[i] = Math.max(0.55, Math.min(1.15, a)) * 200;
+    grain[i] = Math.round((rand() * 2 - 1) * 3 + coarse(x, y) * 4); }
+  const bbox = new Int32Array(R * 4).fill(-1);                                   // x0,y0,x1,y1 per region
+  for (let i = 0; i < N; i++) { const r = reg[i], x = i % w, y = (i / w) | 0, o = r * 4;
+    if (bbox[o] < 0) { bbox[o] = x; bbox[o+1] = y; bbox[o+2] = x; bbox[o+3] = y; }
+    else { if (x < bbox[o]) bbox[o] = x; if (x > bbox[o+2]) bbox[o+2] = x; if (y < bbox[o+1]) bbox[o+1] = y; if (y > bbox[o+3]) bbox[o+3] = y; } }
+  return { shade, grain, bbox, bloomNoise: valueNoise(w, h, 12, 19) };
+}
+function warmLines(img, w, h) {                     // pencil-brown outlines instead of grey
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+  x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, w, h);
+  for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 150; d.data[i+1] = 139; d.data[i+2] = 126; d.data[i+3] = d.data[i+3] * 0.9; }
+  x.putImageData(d, 0, 0); return c;
+}
+
+// ---------- page / level state ----------
+let PAGE, LV, L, DATA, N, W = 1, H = 1, sel = 0, fillData, photoImg;
+let revealT = -1, revealToken = 0, lastTap = [0, 0], pulse = null;
+const cache = {};
+async function prepare(p, lv) {
+  const id = p.id + '/' + lv; if (cache[id]) return cache[id];
+  const base = `pages/${p.id}/${lv}/`;
+  const [data, lab, lines] = await Promise.all([fetch(base + 'data.json').then(r => r.json()), loadImg(base + 'labels.png'), loadImg(base + 'lines.png')]);
+  const w = data.w, h = data.h, t = document.createElement('canvas'); t.width = w; t.height = h;
+  const tc = t.getContext('2d', { willReadFrequently: true }); tc.drawImage(lab, 0, 0);
+  const d = tc.getImageData(0, 0, w, h).data, R = data.regionNum.length;
+  const regionOf = new Int32Array(w * h), counts = new Int32Array(R);
+  for (let i = 0; i < w * h; i++) { const r = d[i*4] + d[i*4+1] * 256; regionOf[i] = r; counts[r]++; }
+  const pixelsOf = Array.from({ length: R }, (_, r) => new Int32Array(counts[r])), k = new Int32Array(R);
+  for (let i = 0; i < w * h; i++) { const r = regionOf[i]; pixelsOf[r][k[r]++] = i; }
+  const wc = buildWatercolor(regionOf, w, h, R);
+  const byNum = Array.from({ length: data.palette.length + 1 }, () => []);
+  data.regionNum.forEach((n, r) => byNum[n].push(r));
+  const filled = loadSaved(p.id, lv, R) || new Uint8Array(R);
+  return cache[id] = { data, regionOf, pixelsOf, byNum, linesImg: warmLines(lines, w, h), filled, sel: null, ...wc, blooming: new Set() };
+}
+async function openPage(p, lv) {
+  $('picker').classList.add('hidden'); $('color').classList.remove('hidden');
+  $('title').textContent = p.title; resize();
+  const multi = Object.keys(p.levels).length > 1;
+  $('level').innerHTML = multi ? Object.keys(p.levels).map(l => `<button data-l="${l}">${LV_NAMES[l]}</button>`).join('') : '';
+  $('level').classList.toggle('hidden', !multi); $('spacer').classList.toggle('hidden', multi);
+  $('level').querySelectorAll('button').forEach(b => b.onclick = () => setLevel(p, b.dataset.l));
+  if (!PAGE || PAGE.id !== p.id) { photoImg = null; }
+  PAGE = p; await setLevel(p, lv);
+}
+async function setLevel(p, lv) {
+  revealToken++; pulse = null;
+  if (L) L.sel = sel;
+  L = null; $('loading').classList.remove('hidden'); vctx.setTransform(1,0,0,1,0,0); vctx.clearRect(0, 0, view.width, view.height);
+  const [Lv, ph] = await Promise.all([prepare(p, lv), photoImg ? photoImg : loadImg(`pages/${p.id}/photo.jpg`)]);
+  photoImg = ph; $('loading').classList.add('hidden');
+  L = Lv; LV = lv; DATA = L.data; N = DATA.palette.length; W = DATA.w; H = DATA.h;
+  for (const c of [fillOff, maskOff]) { c.width = W; c.height = H; }
+  $('level').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.l === lv));
+  lastTap = [W/2, H/2];
+  revealT = L.filled.every(v => v) ? 1 : -1;
+  if (revealT === 1) drawMask(1e9);
+  sel = L.sel ?? firstOpen();
+  fillData = fctx.createImageData(W, H); buildPalette(); paintAll(); save(); fitView();
+}
+$('back').onclick = () => { revealToken++; save(); L = null; showPicker(); };
+
+// ---------- view transform ----------
+let cw = 0, ch = 0, dpr = 1, z = 1, tx = 0, ty = 0;
+const fitK = () => Math.min(cw / W, ch / H) * 0.96;
+const k = () => fitK() * z;
+function resize() { dpr = window.devicePixelRatio || 1; cw = stage.clientWidth; ch = stage.clientHeight; view.width = cw * dpr; view.height = ch * dpr; if (L) fitView(); }
+function fitView() { z = 1; tx = (cw - W * k()) / 2; ty = (ch - H * k()) / 2; $('zoomhint').style.opacity = 1; render(); }
+function clampView() {
+  const kk = k(), pw = W * kk, ph = H * kk, m = 80;
+  tx = pw < cw ? (cw - pw) / 2 : Math.min(m, Math.max(cw - pw - m, tx));
+  ty = ph < ch ? (ch - ph) / 2 : Math.min(m, Math.max(ch - ph - m, ty));
+}
+function zoomAt(sx, sy, nz) {
+  const wx = (sx - tx) / k(), wy = (sy - ty) / k();
+  z = Math.min(14, Math.max(1, nz)); tx = sx - wx * k(); ty = sy - wy * k(); clampView();
+  $('zoomhint').style.opacity = z > 1.05 ? 0 : 1;
+}
+function animateView(toZ, wx, wy, ms = 600, done) {
+  const z0 = z, tx0 = tx, ty0 = ty, t0 = performance.now(), kT = fitK() * toZ;
+  let txT = cw / 2 - wx * kT, tyT = ch / 2 - wy * kT;
+  { z = toZ; tx = txT; ty = tyT; clampView(); txT = tx; tyT = ty; z = z0; tx = tx0; ty = ty0; }
+  (function step(now) {
+    const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3);
+    z = z0 + (toZ - z0) * e; tx = tx0 + (txT - tx0) * e; ty = ty0 + (tyT - ty0) * e;
+    $('zoomhint').style.opacity = z > 1.05 ? 0 : 1; render();
+    if (t < 1) requestAnimationFrame(step); else done && done();
+  })(t0);
+}
+
+// ---------- rendering ----------
+function render() {
+  if (!L) return;
+  const kk = k();
+  vctx.setTransform(dpr, 0, 0, dpr, 0, 0); vctx.clearRect(0, 0, cw, ch);
+  vctx.save(); vctx.translate(tx, ty); vctx.scale(kk, kk);
+  vctx.shadowColor = 'rgba(0,0,0,.10)'; vctx.shadowBlur = 16 / kk; vctx.fillStyle = '#fbf8f1'; vctx.fillRect(0, 0, W, H); vctx.shadowBlur = 0;
+  vctx.imageSmoothingEnabled = kk < 2.5; vctx.imageSmoothingQuality = 'high';
+  vctx.drawImage(fillOff, 0, 0); vctx.imageSmoothingEnabled = true;
+  const inkA = revealT < 0 ? 1 : Math.max(0, 1 - revealT * 1.4);
+  if (revealT >= 0) vctx.drawImage(maskOff, 0, 0);
+  if (inkA > 0) { vctx.globalAlpha = inkA * Math.min(1, 0.45 + 1.1 / kk); vctx.drawImage(L.linesImg, 0, 0); vctx.globalAlpha = 1; }
+  vctx.restore();
+  if (inkA > 0) drawNumbers(kk, inkA);
+  if (pulse) drawPulse(kk);
+}
+function drawNumbers(kk, alpha) {
+  const pos = DATA.labelPos, nums = DATA.regionNum, filled = L.filled;
+  vctx.textAlign = 'center'; vctx.textBaseline = 'middle'; vctx.globalAlpha = alpha; let lastFont = '';
+  for (let r = 0; r < pos.length; r++) {
+    if (filled[r]) continue;
+    const [x, y, rad] = pos[r], sx = x * kk + tx, sy = y * kk + ty;
+    if (sx < -40 || sy < -40 || sx > cw + 40 || sy > ch + 40) continue;
+    const n = nums[r], digits = n > 99 ? 3 : n > 9 ? 2 : 1, R = rad * kk;
+    const size = Math.min(36, R * 1.15, 2 * R / (0.6 * digits + 0.15));
+    if (size < 8) continue;
+    const isSel = n === sel + 1, f = `${isSel ? 700 : 500} ${size.toFixed(1)}px -apple-system, Inter, system-ui, sans-serif`;
+    if (f !== lastFont) { vctx.font = f; lastFont = f; }
+    vctx.fillStyle = isSel ? '#24242b' : '#8d8c96'; vctx.fillText(n, sx, sy);
+  }
+  vctx.globalAlpha = 1;
+}
+function drawPulse(kk) {
+  const t = (performance.now() - pulse.t0) / 900; if (t > 3) { pulse = null; return; }
+  const sx = pulse.x * kk + tx, sy = pulse.y * kk + ty, ph = t % 1;
+  vctx.strokeStyle = `rgba(181,82,59,${1 - ph})`; vctx.lineWidth = 4;
+  vctx.beginPath(); vctx.arc(sx, sy, 18 + ph * 34, 0, Math.PI * 2); vctx.stroke();
+  requestAnimationFrame(render);
+}
+
+// ---------- fill buffer ----------
+const PAPER = [251, 248, 241], HLC = [200, 191, 176];
+// one pixel: base = paper (or the soft highlight for the selected number); paint = watercolor over paper
+function basePx(d, o, i, hl) { const g = L.grain[i];
+  for (let k = 0; k < 3; k++) { const p = PAPER[k] + g; d[o+k] = hl ? p * 0.70 + HLC[k] * 0.30 : p; } d[o+3] = 255; }
+function paintPx(d, o, i, c, dens, mix, dark) { const g = L.grain[i], a = L.shade[i] / 200 * dens;
+  for (let k = 0; k < 3; k++) { const p = PAPER[k] + g, v = (p * (1 - (1 - c[k] / 255) * a) + g * 0.8) * (1 - dark);
+    d[o+k] = mix >= 1 ? v : d[o+k] * (1 - mix) + v * mix; } d[o+3] = 255; }
+function paintRegion(r) {
+  const px = L.pixelsOf[r], d = fillData.data, n = DATA.regionNum[r];
+  if (L.filled[r]) { const c = DATA.palette[n - 1]; for (let j = 0; j < px.length; j++) paintPx(d, px[j] << 2, px[j], c, 1, 1, 0); }
+  else { const hl = n === sel + 1; for (let j = 0; j < px.length; j++) basePx(d, px[j] << 2, px[j], hl); }
+}
+function paintAll() { blooms.length = 0; L.blooming.clear(); for (let r = 0; r < DATA.regionNum.length; r++) paintRegion(r); fctx.putImageData(fillData, 0, 0); }
+function paintNum(n) { (L.byNum[n] || []).forEach(r => { if (!L.blooming.has(r)) paintRegion(r); }); fctx.putImageData(fillData, 0, 0); }
+
+// ---------- the bloom: wet paint spreads out from her fingertip ----------
+const blooms = []; let bloomRaf = 0;
+function startBloom(r, wx, wy) {
+  const b = L.bbox, o = r * 4;
+  const maxR = Math.max(Math.hypot(b[o] - wx, b[o+1] - wy), Math.hypot(b[o+2] - wx, b[o+1] - wy), Math.hypot(b[o] - wx, b[o+3] - wy), Math.hypot(b[o+2] - wx, b[o+3] - wy)) + 14;
+  const hl = true;
+  // start from the unpainted look (paper or highlight), so the wash visibly arrives
+  const px = L.pixelsOf[r], d = fillData.data; for (let j = 0; j < px.length; j++) basePx(d, px[j] << 2, px[j], hl);
+  blooms.push({ L, r, wx, wy, maxR, c: DATA.palette[DATA.regionNum[r] - 1], t0: performance.now(), dur: Math.min(950, 360 + maxR * 3.2), hl });
+  L.blooming.add(r);
+  if (!bloomRaf) bloomRaf = requestAnimationFrame(stepBlooms);
+}
+function stepBlooms(now) {
+  bloomRaf = 0;
+  for (let k = blooms.length - 1; k >= 0; k--) {
+    const b = blooms[k];
+    if (b.L !== L) { blooms.splice(k, 1); continue; }
+    const t = Math.min(1, (now - b.t0) / b.dur), e = 1 - (1 - t) * (1 - t) * (1 - t);   // fast then settling, like a wet wash
+    const R = e * b.maxR, px = L.pixelsOf[b.r], d = fillData.data, nz = L.bloomNoise;
+    for (let j = 0; j < px.length; j++) {
+      const i = px[j], x = i % W, y = (i / W) | 0, o = i << 2;
+      if (t >= 1) { paintPx(d, o, i, b.c, 1, 1, 0); continue; }
+      const front = R + 8 * nz(x, y) - Math.hypot(x - b.wx, y - b.wy);
+      if (front <= 0) continue;
+      basePx(d, o, i, b.hl);
+      const mix = Math.min(1, front / 20), dens = 0.72 + 0.28 * Math.min(1, front / 70);
+      const dark = Math.exp(-(front / 5) * (front / 5)) * 0.2;            // pigment gathers at the wet edge
+      paintPx(d, o, i, b.c, dens, mix, dark);
+    }
+    const o4 = b.r * 4, bb = L.bbox;
+    fctx.putImageData(fillData, 0, 0, bb[o4], bb[o4+1], bb[o4+2] - bb[o4] + 1, bb[o4+3] - bb[o4+1] + 1);
+    if (t >= 1) { blooms.splice(k, 1); L.blooming.delete(b.r); }
+  }
+  render();
+  if (blooms.length) bloomRaf = requestAnimationFrame(stepBlooms);
+}
+
+// ---------- palette ----------
+function remaining(n) { let c = 0; for (const r of L.byNum[n]) if (!L.filled[r]) c++; return c; }
+function firstOpen(from = 0) { for (let i = 0; i < N; i++) { const j = (from + i) % N; if (remaining(j + 1)) return j; } return 0; }
+function buildPalette() {
+  const pal = $('pal'); pal.innerHTML = '';
+  DATA.palette.forEach((rgb, i) => {
+    const b = document.createElement('button'); b.className = 'sw'; b.dataset.i = i;
+    b.style.background = `rgb(${rgb})`; b.style.color = lum(rgb) > 150 ? '#333' : '#fff';
+    b.innerHTML = `<span>${i+1}</span><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="34" fill="none" stroke="#3a3a44" stroke-width="3" stroke-linecap="round"/></svg>`;
+    b.onclick = () => selectColor(i); pal.appendChild(b);
+  });
+  updatePalette();
+}
+function updatePalette() {
+  const C = 2 * Math.PI * 34;
+  document.querySelectorAll('.sw').forEach((b, i) => {
+    const t = L.byNum[i+1].length, left = remaining(i+1);
+    b.style.display = left === 0 ? 'none' : ''; b.classList.toggle('sel', i === sel);
+    const c = b.querySelector('circle'); c.setAttribute('stroke-dasharray', `${C * (t - left) / t} ${C}`); c.style.opacity = (i === sel && t > left) ? 1 : 0;
+  });
+  let done = 0; for (const v of L.filled) done += v; let dc = 0; for (let i = 1; i <= N; i++) if (!remaining(i)) dc++;
+  $('prog').textContent = `${Math.round(100 * done / L.filled.length)}%  ·  ${N - dc} colors left`;
+}
+function selectColor(i, scroll = false) {
+  const old = sel; sel = i; paintNum(old + 1); paintNum(sel + 1); updatePalette(); render();
+  if (scroll) { const b = document.querySelector(`.sw[data-i="${i}"]`); b && b.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+}
+
+// ---------- input ----------
+const pts = new Map(); let gesture = null;
+const local = e => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+view.addEventListener('pointerdown', e => {
+  view.setPointerCapture(e.pointerId); pts.set(e.pointerId, local(e));
+  if (pts.size === 1) gesture = { start: local(e), last: local(e), moved: false, pinched: false };
+  else if (pts.size === 2 && gesture) { const [a, b] = [...pts.values()]; Object.assign(gesture, { pinched: true, d0: Math.hypot(a[0]-b[0], a[1]-b[1]), z0: z, mid: [(a[0]+b[0])/2, (a[1]+b[1])/2] }); }
+});
+view.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId) || !gesture || !L) return;
+  pts.set(e.pointerId, local(e));
+  if (pts.size >= 2) {
+    const [a, b] = [...pts.values()], mid = [(a[0]+b[0])/2, (a[1]+b[1])/2];
+    tx += mid[0] - gesture.mid[0]; ty += mid[1] - gesture.mid[1]; gesture.mid = mid;
+    zoomAt(mid[0], mid[1], gesture.z0 * Math.hypot(a[0]-b[0], a[1]-b[1]) / gesture.d0); render();
+  } else if (!gesture.pinched) {
+    const p = local(e);
+    if (Math.hypot(p[0] - gesture.start[0], p[1] - gesture.start[1]) > 10) gesture.moved = true;
+    if (gesture.moved) { tx += p[0] - gesture.last[0]; ty += p[1] - gesture.last[1]; clampView(); render(); }
+    gesture.last = p;
+  }
+});
+function endPointer(e) { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size === 0 && gesture) { if (!gesture.moved && !gesture.pinched) tap(...gesture.start); gesture = null; } }
+view.addEventListener('pointerup', endPointer); view.addEventListener('pointercancel', endPointer);
+view.addEventListener('wheel', e => { e.preventDefault(); if (!L) return; const [sx, sy] = local(e); zoomAt(sx, sy, z * Math.exp(-e.deltaY * 0.0025)); render(); }, { passive: false });
+function tap(sx, sy) {
+  if (!L || revealT >= 0) return;
+  const kk = k(), wx = (sx - tx) / kk, wy = (sy - ty) / kk;
+  if (wx < 0 || wy < 0 || wx >= W || wy >= H) return;
+  let r = L.regionOf[(wy|0) * W + (wx|0)]; const want = sel + 1;
+  if (L.filled[r] || DATA.regionNum[r] !== want) {
+    let best = -1, bd = 1e9; const rad = 14 / kk;
+    for (let a = 0; a < 16; a++) for (const f of [0.5, 1]) {
+      const px = (wx + Math.cos(a * Math.PI / 8) * rad * f) | 0, py = (wy + Math.sin(a * Math.PI / 8) * rad * f) | 0;
+      if (px < 0 || py < 0 || px >= W || py >= H) continue;
+      const rr = L.regionOf[py * W + px];
+      if (!L.filled[rr] && DATA.regionNum[rr] === want && f * rad < bd) { bd = f * rad; best = rr; }
+    }
+    if (best < 0) { if (!L.filled[r]) { const b = document.querySelector(`.sw[data-i="${sel}"]`); if (b) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } } return; }
+    r = best;
+  }
+  L.filled[r] = 1; lastTap = [wx, wy]; pulse = null;
+  startBloom(r, wx, wy);
+  if (!remaining(want)) { const nxt = firstOpen(sel); if (remaining(nxt + 1)) selectColor(nxt, true); }
+  updatePalette(); render(); save();
+  if (L.filled.every(v => v)) { const tok = revealToken; setTimeout(() => tok === revealToken && reveal(), 1100); }
+}
+
+// ---------- find ----------
+$('find').onclick = () => {
+  if (!L) return; let best = -1, br = 0;
+  for (const r of L.byNum[sel + 1]) if (!L.filled[r] && DATA.labelPos[r][2] >= br) { br = DATA.labelPos[r][2]; best = r; }
+  if (best < 0) return;
+  const [x, y, rad] = DATA.labelPos[best];
+  animateView(Math.max(1, Math.min(10, 26 / (rad * fitK()))), x, y, 650, () => { pulse = { x, y, t0: performance.now() }; render(); });
+};
+
+// ---------- completion ----------
+function drawMask(r, soft = 260) {
+  mctx.globalCompositeOperation = 'source-over'; mctx.clearRect(0, 0, W, H); mctx.drawImage(photoImg, 0, 0, W, H);
+  mctx.globalCompositeOperation = 'destination-in';
+  const g = mctx.createRadialGradient(lastTap[0], lastTap[1], Math.max(0, r - soft), lastTap[0], lastTap[1], Math.max(1, r));
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); mctx.fillStyle = g; mctx.fillRect(0, 0, W, H);
+}
+function reveal() {
+  const tok = revealToken;
+  const go = () => { const maxR = Math.hypot(W, H), dur = 3200, t0 = performance.now();
+    (function frame(now) { if (tok !== revealToken) return;
+      const t = Math.min(1, (now - t0) / dur), e = t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+      revealT = e; drawMask(e * maxR * 1.15); render(); if (t < 1) requestAnimationFrame(frame); })(t0); };
+  if (z > 1.02) animateView(1, W / 2, H / 2, 700, go); else go();
+}
+
+// ---------- dev ----------
+$('reset').onclick = () => { if (!L) return; revealToken++; revealT = -1; pulse = null; L.filled.fill(0); sel = 0; paintAll(); updatePalette(); save(); fitView(); };
+$('almost').onclick = () => {
+  if (!L) return; revealToken++; revealT = -1; let last = 0, bd = 1e9;
+  DATA.labelPos.forEach(([x, y, rad], r) => { const d = Math.hypot(x - W/2, y - H*0.4) - rad * 4; if (d < bd) { bd = d; last = r; } });
+  L.filled.fill(1); L.filled[last] = 0; sel = DATA.regionNum[last] - 1; paintAll(); updatePalette(); save(); fitView();
+  pulse = { x: DATA.labelPos[last][0], y: DATA.labelPos[last][1], t0: performance.now() }; render();
+};
+$('replay').onclick = () => { if (!L) return; revealToken++; revealT = -1; pulse = null; L.filled.fill(1); paintAll(); updatePalette(); save(); render();
+  const tok = revealToken; setTimeout(() => tok === revealToken && reveal(), 350); };
+
+window.addEventListener('resize', resize);
+// On her iPad (opened from the Home Screen) the dev buttons hide themselves; #dev in the address shows them anyway.
+if ((navigator.standalone || matchMedia('(display-mode: standalone)').matches) && location.hash !== '#dev') document.body.classList.add('mom');
+document.addEventListener('gesturestart', e => e.preventDefault());   // stop Safari zooming the whole page on a pinch
+showPicker();
+</script>
+</body>
+</html>
